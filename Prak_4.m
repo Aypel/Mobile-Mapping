@@ -7,8 +7,9 @@ R_W = eul2rotm(angles_W);
 
 % Ursprung von W
 t_W = [0, 0, 0];
+% Lokation und Orientation von W
 location_W = -t_W * R_W';
-
+orientation_W = R_W';
 figure;
 hold on;
 grid on;
@@ -16,27 +17,27 @@ axis equal;
 view(3);
 
 % Weltkoordinatensystem (Schwarz, Name 'World')
-plotCamera('Orientation', orientation_W, 'Location', location_W, 'Size', 0.2, ...
+plotCamera('Orientation', orientation_W', 'Location', location_W, 'Size', 0.2, ...
     'Color', [0 0 0], 'Label', 'World');
 
 %% 2. Kamera K1
-% Orientierung K1: Keine Drehung
+% Orientierung K1
 angles_K1 = [0, 0, 0];
 R_K1 = eul2rotm(angles_K1);
 t_K1 = -[-0.5, 0, 1] * R_K1; 
 
-% Ursprung K1: [-0.5, 0, 1]
-% Exakt die beiden Zeilen aus dem Skript (7.1.4.1):
+% Ursprung K1
+% Lokation und Orientation von K1
 orientation_K1 = R_K1';
 location_K1 = -t_K1 * R_K1';
 
-% Homogene Transformationsmatrix T1 (K1 -> Welt, Kameraposition in Welt)
+% Homogene Transformationsmatrix T1 (K1 -> Welt)
 T_rotation_K1 = rotm2tform(R_K1);
 T_translation_K1 = trvec2tform(location_K1);
 T1 = T_translation_K1 * T_rotation_K1;
 
 % Kamera K1 (Rot, Name 'K1')
-plotCamera('Orientation', orientation_K1, 'Location', location_K1, 'Size', 0.2, ...
+plotCamera('Orientation', orientation_K1', 'Location', location_K1, 'Size', 0.2, ...
     'Color', [1 0 0], 'Label', 'K1');
 
 %% 3. Kamera K2
@@ -44,8 +45,7 @@ plotCamera('Orientation', orientation_K1, 'Location', location_K1, 'Size', 0.2, 
 angles_K2 = [0, 0, 0];
 R_K2 = eul2rotm(angles_K2);
 t_K2 = -[0.5, 0, 1] * R_K2; 
-
-% Exakt die beiden Zeilen aus dem Skript (7.1.4.1):
+% Lokation und Orientation von K2
 orientation_K2 = R_K2';
 location_K2 = -t_K2 * R_K2';
 
@@ -55,7 +55,7 @@ T_translation_K2 = trvec2tform(location_K2);
 T2 = T_translation_K2 * T_rotation_K2;
 
 % Kamera K2 (Blau, Name 'K2')
-plotCamera('Orientation', orientation_K2, 'Location', location_K2, 'Size', 0.2, ...
+plotCamera('Orientation', orientation_K2', 'Location', location_K2, 'Size', 0.2, ...
     'Color', [0 0 1], 'Label', 'K2');
 
 % Achsenbeschriftungen und Grenzen setzen
@@ -78,7 +78,7 @@ p0 = [-4, -4, 3];
 % Endpunkt der Punktestrecke
 e0 = [4, 4, 3];
 Points = zeros(N, 3);
-% Welt -> K1
+% Welt -> K1 & K2
 invT1 = inv(T1);
 invT2 = inv(T2);
 
@@ -101,19 +101,18 @@ pl = zeros(N, 2); % K1 (links)
 pr = zeros(N, 2); % K2 (rechts)
 
 for i = 1:N
-    % 1. Weltpunkt in homogene Koordinaten (4x1)
     P_W = [Points(i, :)'; 1];
     % Welt -> K1
     P_K1 = invT1 * P_W;
     % Welt -> K2
     P_K2 = invT2 * P_W;
     % 4. Projektion K1 (Strahlensatz)
+    % Skript: 3.2.2.2 zur Zentralprojektion und 3.2.2.4 zur Transformation
+    % in die reale Bildebene über die verwendung von f
     pl(i, 1) = f * (P_K1(1) / P_K1(3));
     pl(i, 2) = f * (P_K1(2) / P_K1(3));
     
     % 5. Projektion K2 (Strahlensatz)
-    % Skript: 3.2.2.2 zur Zentralprojektion und 3.2.2.4 zur Transformation
-    % in die reale Bildebene über die verwendung von f
     pr(i, 1) = f * (P_K2(1) / P_K2(3));
     pr(i, 2) = f * (P_K2(2) / P_K2(3));
 end
