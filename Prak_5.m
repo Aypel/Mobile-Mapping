@@ -7,11 +7,10 @@ imgR = imread('img/scene/scene_r.jpg');
 imgL_grey = im2gray(imgL);
 imgR_grey = im2gray(imgR);
 %% Bilder überlagert visualisieren
-I_anaglyph_default = stereoAnaglyph(imgL_grey,imgR_grey);
-I_anaglyph_block = stereoAnaglyph(imgL_grey, imgR_grey);
+I_anaglyph = stereoAnaglyph(imgL_grey,imgR_grey);
 % Bild im Figure-Fenster anzeigen
 figure;
-imshow(I_anaglyph_default);
+imshow(I_anaglyph);
 title('Stereo Anaglyph');
 %% Disparität berechnen
 % Mit default Paramtern
@@ -41,7 +40,7 @@ dB_pix = 0.4 * 2000;  % Basisabstand, Einheit in Pixel, von Aufgabenstellung
 center_x = disp_img_width / 2;
 center_y = disp_img_height / 2;
 
-% Erzeugung eines Pixel-Gitters
+% Erzeugung eines Pixel-Gitters zur weiteren Berechnung
 [X_grid, Y_grid] = meshgrid(1:disp_img_width, 1:disp_img_height);
 
 % Jedes Pixel um Bildmittelpunkt verschieben, damit die Rechnung nach
@@ -56,8 +55,9 @@ X = (x_c .* Z) ./ f_pix;
 Y = (y_c .* Z) ./ f_pix;
 
 % Fehlerhaften Punkte filtern
-% Nur positive Disparitäten, positive Tiefen und endliche Werte
-validMask = (disparity_default > 0) & (Z > 0);
+% Nur positive Disparitäten und positive Tiefen, Grenze für Z
+validMask = (disparity_default > 0) & (Z > 0) & (Z < 15000);
+% Filter anwenden
 X(~validMask) = NaN;
 Y(~validMask) = NaN;
 Z(~validMask) = NaN;
