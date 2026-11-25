@@ -6,9 +6,9 @@ angles1 = [0, 0, 0];
 R1 = eul2rotm(angles1);
 t1 = [0, 0, 0];
 
-% Kamera-Pose (Orientation & Location nach Vorlesung)
+% Kamera-Pose (Orientation & Location nach Aufgabenstellung)
 orientation_k1 = R1'; 
-location_k1    = -R1' * t1';
+location_k1    = R1' * -t1';
 
 % Homogene Transformationsmatrix (Welt -> Kamera)
 T_rotation1    = rotm2tform(R1);
@@ -21,7 +21,7 @@ R2 = eul2rotm(angles2);
 t2 = [0, 0, 5];         % 5 m Verschiebung entlang Z
 
 orientation_k2 = R2'; 
-location_k2    = -R2' * t2';
+location_k2    = R2' * -t2';
 
 T_rotation2    = rotm2tform(R2);
 T_translation2 = trvec2tform(t2);
