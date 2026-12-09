@@ -9,6 +9,10 @@ K = [615 0 320; 0 615 240; 0 0 1]';
 
 camera_params = cameraParameters('IntrinsicMatrix', K);
 
+% Lade Trajektorie
+load('vSet_real.mat', 'vSet_real');
+views_real = vSet_real.Views;
+
 % Anzahl der Bilder
 numImages = numel(image_data_L.Files);
 
@@ -71,7 +75,7 @@ for i = 2:numImages
     matchedPoints2 = validPoints(indexPairs(:,2));
     matchedPoints1_all{i} = matchedPoints1;
     matchedPoints2_all{i} = matchedPoints2;
-    % Fundamentalmatrix berechnen
+    % Fundamentalmatrix berechnen (Teil 3 / 6)
     [F, inlinersIndex] = estimateFundamentalMatrix(matchedPoints1, matchedPoints2, "Method", "RANSAC");
     % E-Matrix berechnen
     % Essential-Matrix berechnen
@@ -81,7 +85,7 @@ for i = 2:numImages
     showMatchedFeatures(img1Gray, imgGray, ...
         matchedPoints1, matchedPoints2, 'montage');
     title(['Feature Matching: Bild 1 und Bild ', num2str(i)]);
-    % Inlier visualisieren
+    % Inlier visualisieren ( Teil 3 / 6)
     figure;
     % Outlier eliminieren
     inlierPoints1 = matchedPoints1(inlinersIndex);
@@ -146,11 +150,112 @@ for i = 2:numImages
             fprintf('(Rekonstruierte E-Matrix) Eigenwert %d ist näherungsweise null.\n', k);
         end
     end
+    %% Teil 4 / 6 (Pose aus E-Matrix berechnen)
+    % Rotation und Translation aus E-Matrix rekonstruieren
+    % Inlier der E-Matrix bestimmen
+    inlierPoints1_E = matchedPoints1(inlierIndexE);
+    inlierPoints2_E = matchedPoints2(inlierIndexE);
+    [rotation, translation] = relativeCameraPose(E, camera_params, inlierPoints1_E, inlierPoints2_E);
+    % Bei der Zerlegung von der E-Matrix in R und S gibt es 4 Möglichkeiten
+    % für eine Lösung (Skript (126)). Davon ist nur eine plausibel für die
+    % Kamerapose. Um die plausible Lösung zu bestimmten braucht man die
+    % korrespondierenden Punkte, die dann zur Trangulation verwendet
+    % werden. Es wird dann geprüft, bei welcher Lösung die rekonstruierten
+    % Punkte vor den Kameras liegen
+
+    t1_real = views_real.Location{1};
+    ti_real = views_real.Location{i};
+    % Differenz der Translationen
+    scale = ti_real - t1_real;
+    % Translation skalieren
+    translation_scaled = translation * norm(scale);
+
+    % Geschätzte Kamerapose im ViewSet aktualisieren
+    vSet = updateView(vSet, i, ...
+        'Orientation', rotation, ...
+        'Location', translation_scaled);
+    
+    % Relative Transformation und Matches aktualisieren
+    vSet = updateConnection(vSet, 1, i, ...
+        'Orientation', rotation, ...
+        'Location', translation_scaled, ...
+        'Matches', indexPairs(inlierIndexE, :));
 end
 
 % VideoPlayer schließen
 release(videoPlayer);
+vSet_est = vSet;
+% Geschätzte Trajektorie speichern
+save('vSet_est.mat', 'vSet_est');
 
+%% Teil 4 / 6: Geschätzte Trajektorie visualisieren
+
+views_est = vSet_est.Views;
+
+figure;
+hold on;
+grid on;
+axis equal;
+
+for i = 1:numImages
+
+    R = views_est.Orientation{i};
+    t = views_est.Location{i};
+
+    plotCamera('Location', t, ...
+        'Orientation', R, ...
+        'Size', 0.1, ...
+        'Color', 'b');
+
+end
+
+xlabel('X');
+ylabel('Y');
+zlabel('Z');
+title('Geschätzte Trajektorie');
+view(3);
+hold off;
+
+%% Teil 4 / 6: Ground Truth visualisieren
+
+figure;
+hold on;
+grid on;
+axis equal;
+
+for i = 1:numImages
+
+    % Reale Kamerapose laden
+    R = views_real.Orientation{i};
+    t = views_real.Location{i};
+
+    % Singulärwertzerlegung
+    [U, D, V] = svd(R);
+
+    % Rotationsmatrix korrigieren
+    R_corrected = U * [1 0 0;
+                       0 1 0;
+                       0 0 det(U*V')] * V';
+
+    % Durch numerische Ungenauigkeiten oder Schätzfehler können
+    % die gegebenen Matrizen von einer gültigen Rotation abweichen.
+    % Eine Rotationsmatrix muss orthogonal sein und die
+    % Determinante +1 besitzen.
+
+    % Kamera darstellen
+    plotCamera('Location', t, ...
+        'Orientation', R_corrected, ...
+        'Size', 0.1, ...
+        'Color', 'r');
+
+end
+
+xlabel('X');
+ylabel('Y');
+zlabel('Z');
+title('Ground Truth Trajektorie');
+view(3);
+hold off;
 
 % Teil 2: 7.2.3
 %% Bilder laden und Daten laden
@@ -158,9 +263,6 @@ image_data_L = imageDatastore('./img/left');
 image_data_R = imageDatastore('./img/right');
 K =  [615 0 320; 0 615 240; 0 0 1]';
 camera_params = cameraParameters('IntrinsicMatrix', K);
-
-% Lade Trajektorie
-load('vSet_real.mat', 'vSet_real');
 
 dispFiles = dir('./img/disp/*.jpg');
 
@@ -173,7 +275,6 @@ pc = cell(length(dispFiles), 1);
 
 %% Schritt 2: Dichte Rekonstruktion
 
-views = vSet_real.Views;
 
 for i = 1:length(dispFiles)
 
@@ -187,17 +288,8 @@ for i = 1:length(dispFiles)
         dispImg, K, imgL, zlimit, B);
 
     % Zugehörige Kamerapose aus der Trajektorie laden
-    poseIdx = find(views.ViewId == i, 1);
-
-    % Prüfen, ob eine Pose vorhanden ist
-    if isempty(poseIdx)
-        fprintf('Keine Kamerapose für Bild %d gefunden.\n', i);
-        continue;
-    end
-
-    R = views.Orientation{poseIdx};
-    t = views.Location{poseIdx};
-
+    R = views_real.Orientation{i};
+    t = views_real.Location{i};
     % 3D-Koordinaten der Punktewolke auslesen
     points = pc{i}.Location;
 
@@ -236,3 +328,107 @@ xlabel('X');
 ylabel('Y');
 zlabel('Z');
 axis equal;
+
+%% 7.1.9.2 Pseudocode – 8-Punkte-Algorithmus
+
+% Input: Mindestens 8 korrespondierende Punktepaare pL, pR
+%        (keine Outlier)
+
+% Schritt 1: Lineares homogenes Gleichungssystem aufstellen
+% Epipolare Bedingung: pR' * F * pL = 0
+
+% Schritt 2: Gleichungssystem in Matrix-Vektor-Darstellung
+% überführen (A*x = 0)
+%
+% for i = 1:n
+%     ul = pL(i,1)
+%     vl = pL(i,2)
+%     ur = pR(i,1)
+%     vr = pR(i,2)
+%
+%     A(i,:) = [ur*ul, ur*vl, ur, ...
+%               vr*ul, vr*vl, vr, ul, vl, 1]
+% end
+
+% Schritt 3: Gleichungssystem mittels SVD lösen
+% [U, D, V] = svd(A)
+% x = V(:,end)
+
+% Fundamentalmatrix aus dem Lösungsvektor aufstellen
+% F_approx = reshape(x, 3, 3)'
+
+% Schritt 4: Eigenschaften der F-Matrix erzwingen
+% [U, D, V] = svd(F_approx)
+% D(3,3) = 0
+% F = U * D * V'
+
+% Output: Fundamentalmatrix F
+
+%% 7.1.10.2 Pseudocode – Stereotriangulation
+
+% Input: Rotation R, Translation T, 
+%        korrespondierende Punkte pl, pr
+
+% Basisvektor
+% B = T
+
+% Schritt 1: Lineares inhomogenes Gleichungssystem
+
+% Senkrechten Vektor berechnen
+% w = cross(pl, R*pr)
+
+% Gleichungssystem aufstellen
+% A = [pl, -R*pr, w]
+
+% Gleichungssystem lösen
+% x = A \ B
+
+% Unbekannte bestimmen
+% a0 = x(1)
+% b0 = x(2)
+% c0 = x(3)
+
+% Schritt 2: 3D-Punkt berechnen
+% P = a0*pl + 0.5*c0*w
+
+% Output: Rekonstruierter 3D-Punkt P
+
+
+%% 7.1.10.2 Pseudocode – pose_From_E_Matrix
+
+% Input: E-Matrix, korrespondierende Punkte pl, pr
+
+% Schritt 1: Vier mögliche Lösungen berechnen
+
+% Singulärwertzerlegung
+% [U, D, V] = svd(E)
+
+% Hilfsmatrix definieren
+% W = [0 -1 0;
+%      1  0 0;
+%      0  0 1]
+
+% Zwei mögliche Rotationsmatrizen berechnen
+% R1 = U * W' * V'
+% R2 = U * W * V'
+
+% Falls det(R1) = -1, E negieren und SVD erneut durchführen
+
+% Zwei mögliche S berechnen
+% S1 = V * W * D * V'
+% S2 = V * W' * D * V'
+
+% Vier mögliche Kombinationen bilden
+% (R1, S1), (R1, -S1), (R2, S2), (R2, -S2)
+
+% Schritt 2: Plausibilitätstest
+
+% for jede der vier Kombinationen
+%     Translationsvektor T aus S extrahieren
+%     3D-Punkte mittels Stereotriangulation berechnen
+%     Prüfen, ob Zl > 0 und Zr > 0
+% end
+
+% Lösung mit den meisten Punkten vor beiden Kameras auswählen
+
+% Output: Rotation R, Translation T
