@@ -1,7 +1,7 @@
 % Aufgabe 7.1.1: EINFÜHRUNG IN MATLAB
 %% Aufgabe 1.1.1: Bild einlesen
 % Pfad des Bildes
-img_path = './img/HM_Karlstr.jpg';
+img_path = '../img/HM_Karlstr.jpg';
 
 % Bild einlesen, Spalten, Zeilen und Farbe ausgeben
 image = imread(img_path);
@@ -110,7 +110,7 @@ open(video);
 figure;
 for i=1:9
     file_name = sprintf('000%d.png', i);
-    file_path = sprintf('./img/%s', file_name);
+    file_path = sprintf('../img/%s', file_name);
     disp(file_path);
     image_seq = imread(file_path);
     frame = im2frame(image_seq);

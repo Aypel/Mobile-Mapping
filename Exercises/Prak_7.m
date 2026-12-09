@@ -55,6 +55,7 @@ plotCamera('Location', location_K2, ...
            'Color', 'blue', ...
            'Label', 'K2', ...
            'AxesVisible', true);
+
 % Homogene Transformation von K1 nach Welt
 T_W_K1 = Translation_K1 * Rotation_K1;
 % Homogene Transformation von K2 nach Welt
@@ -122,7 +123,7 @@ quiver3(location_K2(1), location_K2(2), location_K2(3), ...
 function pixel = World2Pixel(P_W, R, T, fx, fy, cx, cy)
 
     % Transformation Welt -> Kamera K1
-    P_K = R' * (P_W(:) - T(:));
+    P_K = R * (P_W(:) + T(:));
 
     % Perspektivische Projektion
     x = P_K(1) / P_K(3);
